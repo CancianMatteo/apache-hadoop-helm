@@ -45,6 +45,14 @@ spec:
                   app.kubernetes.io/instance: {{ .Release.Name }}
                   app.kubernetes.io/component: hdfs-nn
         {{- end }}
+      {{- with .Values.hdfs.nameNode.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.hdfs.nameNode.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       terminationGracePeriodSeconds: 0
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:

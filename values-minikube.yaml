@@ -1,0 +1,50 @@
+logLevel: INFO
+javaToolOptions: "-Xms64m -Xmx192m -XX:MaxMetaspaceSize=96m -XX:+UseSerialGC"
+
+persistence:
+  nameNode:
+    enabled: false
+  dataNode:
+    enabled: false
+
+hdfs:
+  nameNode:
+    antiAffinity: soft
+    resources:
+      requests:
+        cpu: 100m
+        memory: 256Mi
+      limits:
+        cpu: 1000m
+        memory: 512Mi
+  dataNode:
+    replicas: 2
+    antiAffinity: soft
+    resources:
+      requests:
+        cpu: 100m
+        memory: 256Mi
+      limits:
+        cpu: 1000m
+        memory: 512Mi
+
+yarn:
+  resourceManager:
+    antiAffinity: soft
+    resources:
+      requests:
+        cpu: 100m
+        memory: 256Mi
+      limits:
+        cpu: 1000m
+        memory: 768Mi
+  nodeManager:
+    replicas: 2
+    antiAffinity: soft
+    resources:
+      requests:
+        cpu: 250m
+        memory: 384Mi
+      limits:
+        cpu: 1000m
+        memory: 1024Mi

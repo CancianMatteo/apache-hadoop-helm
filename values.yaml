@@ -17,12 +17,14 @@ imagePullSecrets: []
 # The version of the hadoop libraries being used in the image.
 hadoopVersion: 3.4.1
 
-# Select antiAffinity as either hard or soft, default is hard
-antiAffinity: "hard"
+# Select antiAffinity as either hard or soft, default is soft.  Hard antiAffinity will prevent pods from being scheduled on the same node, while soft antiAffinity will allow pods to be scheduled on the same node if no other nodes are available.
+antiAffinity: "soft"
 
 hdfs:
   nameNode:
     pdbMinAvailable: 1
+    nodeSelector: {}
+    tolerations: []
     resources:
       requests:
         memory: "256Mi"
@@ -32,17 +34,13 @@ hdfs:
         cpu: "1000m"
 
   dataNode:
-    # Will be used as dfs.datanode.hostname
-    # You still need to set up services + ingress for every DN
-    # Datanodes will expect to
     externalHostname: example.com
     externalDataPortRangeStart: 50500
     externalHTTPPortRangeStart: 51000
-
     replicas: 1
-
     pdbMinAvailable: 1
-
+    nodeSelector: {}
+    tolerations: []
     resources:
       requests:
         memory: "256Mi"
@@ -57,6 +55,8 @@ hdfs:
 yarn:
   resourceManager:
     pdbMinAvailable: 1
+    nodeSelector: {}
+    tolerations: []
     resources:
       requests:
         memory: "256Mi"
@@ -67,7 +67,7 @@ yarn:
 
   nodeManager:
     pdbMinAvailable: 1
-    replicas: 1
+    replicas: 2
     # Create all nodeManager statefulset pods in parallel (K8s 1.7+)
     parallelCreate: false
     resources:
@@ -77,6 +77,9 @@ yarn:
       limits:
         memory: "2048Mi"
         cpu: "1000m"
+    nodeSelector: {}
+    tolerations: []
+    affinity: {}
 
 persistence:
   nameNode:

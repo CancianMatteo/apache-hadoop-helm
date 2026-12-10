@@ -45,6 +45,14 @@ spec:
                   app.kubernetes.io/instance: {{ .Release.Name }}
                   app.kubernetes.io/component: hdfs-dn
         {{- end }}
+      {{- with .Values.hdfs.dataNode.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.hdfs.dataNode.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       terminationGracePeriodSeconds: 0
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:
@@ -69,17 +77,21 @@ spec:
           timeoutSeconds: {{ .Values.probes.startup.timeoutSeconds }}
           failureThreshold: {{ .Values.probes.startup.failureThreshold }}
         readinessProbe:
-          httpGet:
-            path: /
-            port: 9864
+          exec:
+            command:
+              - pgrep
+              - -f
+              - proc_datanode
           initialDelaySeconds: 5
-          timeoutSeconds: 2
+          timeoutSeconds: 5
         livenessProbe:
-          httpGet:
-            path: /
-            port: 9864
+          exec:
+            command:
+              - pgrep
+              - -f
+              - proc_datanode
           initialDelaySeconds: 10
-          timeoutSeconds: 2
+          timeoutSeconds: 5
         volumeMounts:
         - name: hadoop-config
           mountPath: /tmp/hadoop-config

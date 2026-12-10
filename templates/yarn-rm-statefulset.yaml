@@ -45,6 +45,14 @@ spec:
                   app.kubernetes.io/instance: {{ .Release.Name }}
                   app.kubernetes.io/component: yarn-rm
         {{- end }}
+      {{- with .Values.yarn.resourceManager.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.yarn.resourceManager.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       terminationGracePeriodSeconds: 0
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:

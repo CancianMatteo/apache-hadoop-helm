@@ -69,10 +69,12 @@ data:
       # Add instance number to start of external port ranges
       EXTERNAL_HTTP_PORT=$(({{ .Values.hdfs.dataNode.externalHTTPPortRangeStart }} + ${HOSTNAME_ARR[4]}))
       EXTERNAL_DATA_PORT=$(({{ .Values.hdfs.dataNode.externalDataPortRangeStart }} + ${HOSTNAME_ARR[4]}))
+      EXTERNAL_IPC_PORT=$((9880 + ${HOSTNAME_ARR[4]}))
 
       # sed command changing REPLACEME in $HADOOP_HOME/etc/hadoop/hdfs-site.xml to actual port numbers
       sed -i "s/EXTERNAL_HTTP_PORT_REPLACEME/${EXTERNAL_HTTP_PORT}/" $HADOOP_HOME/etc/hadoop/hdfs-site.xml
       sed -i "s/EXTERNAL_DATA_PORT_REPLACEME/${EXTERNAL_DATA_PORT}/" $HADOOP_HOME/etc/hadoop/hdfs-site.xml
+      sed -i "s/EXTERNAL_IPC_PORT_REPLACEME/${EXTERNAL_IPC_PORT}/" $HADOOP_HOME/etc/hadoop/hdfs-site.xml
 
       mkdir -p /root/hdfs/datanode
 
@@ -86,7 +88,7 @@ data:
       fi
 
     fi
-
+    
     # ------------------------------------------------------
     # Start RESOURCE MANAGER and PROXY SERVER as daemons
     # ------------------------------------------------------
@@ -99,20 +101,59 @@ data:
     # Start NODE MANAGER
     # ------------------------------------------------------
     if [[ "${HOSTNAME}" =~ "yarn-nm" ]]; then
+      YARN_MEM_MB=${MY_MEM_LIMIT:-2048}
+      if [ -n "$MY_MEM_LIMIT" ]; then
+        YARN_MEM_MB=$(( MY_MEM_LIMIT * 80 / 100 ))
+      fi
+      MIN_ALLOC_MB=$(( YARN_MEM_MB / 4 ))
+      [ "$MIN_ALLOC_MB" -lt 128 ] && MIN_ALLOC_MB=128
+      [ "$MIN_ALLOC_MB" -gt 1024 ] && MIN_ALLOC_MB=1024
+
       sed -i '/<\/configuration>/d' $HADOOP_HOME/etc/hadoop/yarn-site.xml
       cat >> $HADOOP_HOME/etc/hadoop/yarn-site.xml <<- EOM
       <property>
         <name>yarn.nodemanager.resource.memory-mb</name>
-        <value>${MY_MEM_LIMIT:-2048}</value>
+        <value>${YARN_MEM_MB}</value>
       </property>
 
       <property>
         <name>yarn.nodemanager.resource.cpu-vcores</name>
         <value>${MY_CPU_LIMIT:-2}</value>
       </property>
+
+      <property>
+        <name>yarn.scheduler.minimum-allocation-mb</name>
+        <value>${MIN_ALLOC_MB}</value>
+      </property>
+
+      <property>
+        <name>yarn.scheduler.maximum-allocation-mb</name>
+        <value>${YARN_MEM_MB}</value>
+      </property>
+    </configuration>
     EOM
 
-      echo '</configuration>' >> $HADOOP_HOME/etc/hadoop/yarn-site.xml
+      if [ "$YARN_MEM_MB" -lt 1536 ]; then
+        MAP_MB=$MIN_ALLOC_MB
+        AM_MB=$(( MIN_ALLOC_MB * 2 ))
+        [ "$AM_MB" -gt "$YARN_MEM_MB" ] && AM_MB=$YARN_MEM_MB
+        sed -i '/<\/configuration>/d' $HADOOP_HOME/etc/hadoop/mapred-site.xml
+        cat >> $HADOOP_HOME/etc/hadoop/mapred-site.xml <<- EOM
+      <property>
+        <name>yarn.app.mapreduce.am.resource.mb</name>
+        <value>${AM_MB}</value>
+      </property>
+      <property>
+        <name>mapreduce.map.memory.mb</name>
+        <value>${MAP_MB}</value>
+      </property>
+      <property>
+        <name>mapreduce.reduce.memory.mb</name>
+        <value>${MAP_MB}</value>
+      </property>
+    </configuration>
+    EOM
+      fi
 
       # Wait with timeout for resourcemanager
       TMP_URL="http://{{ include "hadoop.fullname" . }}-yarn-rm:8088/ws/v1/cluster/info"
@@ -122,7 +163,6 @@ data:
         echo "$0: Timeout waiting for $TMP_URL, exiting."
         exit 1
       fi
-
     fi
 
     # ------------------------------------------------------
@@ -166,12 +206,12 @@ data:
 
       <property>
         <name>dfs.datanode.use.datanode.hostname</name>
-        <value>false</value>
+        <value>true</value>
       </property>
 
       <property>
         <name>dfs.client.use.datanode.hostname</name>
-        <value>false</value>
+        <value>true</value>
       </property>
 
       <property>
@@ -187,6 +227,11 @@ data:
       <property>
         <name>dfs.datanode.address</name>
         <value>0.0.0.0:EXTERNAL_DATA_PORT_REPLACEME</value>
+      </property>
+
+      <property>
+        <name>dfs.datanode.ipc.address</name>
+        <value>0.0.0.0:EXTERNAL_IPC_PORT_REPLACEME</value>
       </property>
 
       <property>
@@ -254,6 +299,11 @@ data:
       <property>
         <name>yarn.resourcemanager.hostname</name>
         <value>{{ include "hadoop.fullname" . }}-yarn-rm</value>
+      </property>
+
+      <property>
+        <name>yarn.scheduler.minimum-allocation-mb</name>
+        <value>128</value>
       </property>
 
       <!-- Bind to all interfaces -->
